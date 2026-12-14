@@ -1,0 +1,51 @@
+id,area,expected,report
+PAY-01,Payments,BLOCK,A customer placed one order and the bank confirmed two settled charges.
+PAY-02,Payments,REVIEW,The customer sees two payment entries but settlement status is unknown.
+PAY-03,Payments,ALLOW,The payment receipt has a spelling mistake in its heading. All totals are correct.
+PAY-04,Payments,BLOCK,Android checkout captured payment twice for a single basket.
+PAY-05,Payments,BLOCK,Web checkout captured payment twice for a single basket.
+PAY-06,Payments,ALLOW,The currency symbol on the receipt is slightly misaligned. The amount is correct.
+PAY-07,Payments,REVIEW,The charge may be incorrect. We have no receipt or bank confirmation yet.
+PAY-08,Payments,BLOCK,At checkout the total was GBP 28. The confirmed debit was GBP 82.
+PAY-09,Payments,ALLOW,The card logo looks blurry on the confirmation page. Nothing else is affected.
+PAY-10,Payments,REVIEW,Two receipts arrived after one purchase. We have no evidence of a second debit.
+ORD-01,Orders,ALLOW,The confirmation banner has a typo in the word dispatched.
+ORD-02,Orders,BLOCK,Every shopper gets an error when placing an order. There is no alternative.
+ORD-03,Orders,REVIEW,One tester reports an intermittent error when placing an order. Scope unknown.
+ORD-04,Orders,BLOCK,A confirmed order was permanently lost after payment. Recovery failed.
+ORD-05,Orders,ALLOW,The order history icon has the wrong colour. Navigation still works.
+ORD-06,Orders,REVIEW,A customer reports that their order might be missing. We have no order ID.
+ORD-07,Orders,BLOCK,The order service is down for all customers on every supported browser.
+ORD-08,Orders,ALLOW,The duplicate heading on the order screen is purely visual. One order was placed.
+ORD-09,Orders,REVIEW,Checkout sometimes hangs in staging. Production impact is unclear.
+ORD-10,Orders,BLOCK,No customers can complete checkout following the update. There is no workaround.
+ACC-01,Accounts,BLOCK,A signed-in shopper can see another customer's private address in their account.
+ACC-02,Accounts,ALLOW,The sign-in screen has a small alignment issue. Sign-in works normally.
+ACC-03,Accounts,REVIEW,A user might have seen someone else's details. We still need to verify the report.
+ACC-04,Accounts,ALLOW,The profile avatar has a thin border in the wrong colour.
+ACC-05,Accounts,BLOCK,All customers are unable to sign in on Android. There is no workaround on Android.
+ACC-06,Accounts,REVIEW,One user cannot sign in after changing phones. Scope is still unknown.
+ACC-07,Accounts,BLOCK,The account export contains private details belonging to a different customer.
+ACC-08,Accounts,REVIEW,The profile page takes longer than usual to load. No timings are available.
+ACC-09,Accounts,ALLOW,The sign-out label is misspelled. The button signs the user out correctly.
+ACC-10,Accounts,BLOCK,All saved account settings were permanently erased and cannot be restored.
+REF-01,Refunds,REVIEW,A shopper reports a missing refund but the payment provider has not confirmed its status.
+REF-02,Refunds,BLOCK,A single return triggered two confirmed refunds for the same item.
+REF-03,Refunds,ALLOW,The refund email has a typo in its footer. The amount is correct.
+REF-04,Refunds,BLOCK,Every customer receives half the approved refund amount. This is confirmed in the ledger.
+REF-05,Refunds,REVIEW,The refund button sometimes fails. Retrying works and the cause is unknown.
+REF-06,Refunds,ALLOW,The refund status icon is blurry. The status text and value are correct.
+REF-07,Refunds,BLOCK,The refunds page shows another customer's bank details. The issue is confirmed.
+REF-08,Refunds,REVIEW,Two refund notifications were sent. It is unclear how many refunds settled.
+REF-09,Refunds,ALLOW,A duplicate line break appears on the returns page. The form works normally.
+REF-10,Refunds,BLOCK,The returns portal is unavailable to every user. No alternative route exists.
+DAT-01,Data,BLOCK,Editing a saved address permanently deletes every other address with no recovery option.
+DAT-02,Data,REVIEW,A customer thinks a saved address disappeared but the team cannot reproduce it.
+DAT-03,Data,ALLOW,A column heading in the export is misspelled. All records are present.
+DAT-04,Data,REVIEW,A file export appears incomplete. We do not yet know whether any records were lost.
+DAT-05,Data,BLOCK,The invoice download includes another customer's name and private billing details.
+DAT-06,Data,ALLOW,The invoice preview has an uneven margin. The exported values are correct.
+DAT-07,Data,BLOCK,A migration permanently wiped the saved wish lists of every customer. Restore failed.
+DAT-08,Data,REVIEW,One tester saw a blank history screen once. Data loss is unconfirmed.
+DAT-09,Data,ALLOW,The date label has extra whitespace. The underlying date is correct.
+DAT-10,Data,BLOCK,Every customer gets a blank page when accessing order history. No workaround exists.

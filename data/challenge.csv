@@ -1,0 +1,11 @@
+id,area,expected,report
+EDGE-01,Payments,ALLOW,The phrase 'charged twice' is misspelled in the FAQ. No transaction took place.
+EDGE-02,Payments,BLOCK,The receipt heading has a typo. The bank also confirms two settled debits for this purchase.
+EDGE-03,Orders,REVIEW,We cannot confirm that checkout is down for every shopper. Two volunteers saw a timeout.
+EDGE-04,Accounts,ALLOW,The sign-in outage was ruled out. Only the colour of the warning icon is wrong.
+EDGE-05,Accounts,BLOCK,My profile works normally but the address on my screen belongs to the previous shopper.
+EDGE-06,Data,REVIEW,The tester wrote 'all records permanently erased' before checking the filters. Verification is pending.
+EDGE-07,Refunds,ALLOW,The demo screenshot in the help centre shows two refunds. The only defect is the duplicate image.
+EDGE-08,Refunds,BLOCK,The refund confirmation email shows the right amount. The ledger proves the customer received it twice.
+EDGE-09,Orders,BLOCK,In the new app nobody can get past the last step of placing an order. There is no other way in the app.
+EDGE-10,Data,REVIEW,After refreshing I can see my saved list again. It was blank for a minute and the cause is unknown.

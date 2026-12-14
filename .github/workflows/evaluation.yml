@@ -1,0 +1,26 @@
+name: Verify evaluation framework
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify scoring and reproduce the published reports
+        run: python -m unittest discover -s tests -v
+      - name: Prove the injected regression blocks a release
+        run: |
+          status=0
+          python -m release_eval canary --gate || status=$?
+          test "$status" = 1
+          cat runs/scenarios/canary/report.md >> "$GITHUB_STEP_SUMMARY"
