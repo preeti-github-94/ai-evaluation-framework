@@ -72,3 +72,77 @@ def test_replay_rejects_changed_dataset(inputs, tmp_path, capsys):
         main(inputs)
     assert err.value.code == 2
     assert "SHA-256" in capsys.readouterr().err
+
+
+def test_config_and_flags_are_equivalent(inputs, tmp_path, monkeypatch, capsys):
+    config = tmp_path / "run.json"
+    config.write_text(
+        json.dumps(
+            {
+                "cases": "cases.json",
+                "predictions": "candidate",
+                "baseline": "baseline",
+                "metric": "exact",
+                "minimum": 0.5,
+            }
+        )
+    )
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    assert main(inputs + ["--minimum", "0.5"]) == 0
+    expected = capsys.readouterr().out
+    assert main(["--config", str(config)]) == 0
+    assert capsys.readouterr().out == expected
+    assert main(["--config", str(config), "--minimum", "0.9"]) == 1
+    assert json.loads(capsys.readouterr().out)["passed"] is False
+
+
+def test_partial_config_and_relative_cli_override(inputs, tmp_path, monkeypatch, capsys):
+    config = tmp_path / "run.json"
+    config.write_text(json.dumps({"cases": "cases.json", "predictions": "missing", "minimum": 1}))
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "run").write_bytes((tmp_path / "candidate").read_bytes())
+    monkeypatch.chdir(work)
+    assert (
+        main(
+            [
+                "--config",
+                "../run.json",
+                "--predictions",
+                "run",
+                "--metric",
+                "exact",
+                "--minimum",
+                "0",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["minimum"] == 0
+    assert result["baseline_mean"] is None
+
+
+@pytest.mark.parametrize(
+    "raw,message",
+    [
+        ("[]", "JSON object"),
+        ("{", "property name"),
+        ('{"metric":"exact","metric":"exact"}', "Duplicate"),
+        ('{"minimun":0.8}', "Unknown"),
+        ("{}", "cases"),
+        ('{"cases":"x"}', "predictions"),
+        ('{"cases":"x","predictions":"y","metric":"unregistered"}', "metric"),
+    ],
+)
+def test_bad_config_rejected_before_loading_cases(tmp_path, raw, message, capsys):
+    config = tmp_path / "bad.json"
+    config.write_text(raw)
+    with pytest.raises(SystemExit) as err:
+        main(["--config", str(config)])
+    output = capsys.readouterr()
+    assert err.value.code == 2
+    assert not output.out
+    assert message in output.err

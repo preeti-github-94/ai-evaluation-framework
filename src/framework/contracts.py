@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from math import isfinite
 from typing import Callable
 
 
@@ -38,3 +39,14 @@ class Result:
     baseline_mean: float | None
     minimum: float | None
     passed: bool | None
+
+
+def unit_score(value: object, name: str) -> float:
+    if (
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not 0 <= value <= 1
+        or not isfinite(value)
+    ):
+        raise ValueError(f"{name} must be a finite number between 0 and 1")
+    return float(value)

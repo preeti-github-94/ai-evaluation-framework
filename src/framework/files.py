@@ -19,7 +19,7 @@ def _invalid(token: str) -> NoReturn:
     raise ValueError(f"Invalid JSON constant: {token}")
 
 
-def _parse(raw: bytes) -> object:
+def parse_json(raw: bytes) -> object:
     return json.loads(
         raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid, parse_float=_finite
     )
@@ -34,7 +34,7 @@ def _finite(token: str) -> float:
 
 def load_cases(path: Path) -> tuple[list[Case], str]:
     raw = path.read_bytes()
-    rows = _parse(raw)
+    rows = parse_json(raw)
     if not isinstance(rows, list):
         raise ValueError("Expected a JSON array of cases")
     cases = []
@@ -50,7 +50,7 @@ def load_cases(path: Path) -> tuple[list[Case], str]:
 
 
 def load_outputs(path: Path, fingerprint: str) -> dict[str, object]:
-    run = _parse(path.read_bytes())
+    run = parse_json(path.read_bytes())
     if not isinstance(run, dict) or run.get("dataset_sha256") != fingerprint:
         raise ValueError("Predictions must match the dataset SHA-256")
     outputs = run.get("outputs")
