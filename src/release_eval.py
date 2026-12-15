@@ -7,18 +7,29 @@ from pathlib import Path
 
 from evals import METRICS
 from framework import evaluate
+from framework.config import resolve_config
 from framework.files import load_cases, load_outputs
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cases", type=Path, required=True, help="JSON array of cases")
-    parser.add_argument("--predictions", type=Path, required=True, help="Saved candidate run")
-    parser.add_argument("--baseline", type=Path, help="Optional saved run for comparison")
-    parser.add_argument("--metric", choices=sorted(METRICS), required=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__, argument_default=argparse.SUPPRESS, allow_abbrev=False
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="JSON settings file. Explicit flags override file values.",
+    )
+    parser.add_argument("--cases", help="JSON array of cases")
+    parser.add_argument("--predictions", help="Saved candidate run")
+    parser.add_argument("--baseline", help="Optional saved run for comparison")
+    parser.add_argument("--metric", choices=sorted(METRICS))
     parser.add_argument("--minimum", type=float, help="Optional lower bound for the mean score")
-    args = parser.parse_args(argv)
+    options = vars(parser.parse_args(argv))
+    config_path = options.pop("config")
     try:
+        args = resolve_config(config_path, options, METRICS.keys())
         cases, digest = load_cases(args.cases)
         result = evaluate(
             cases,

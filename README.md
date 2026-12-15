@@ -80,6 +80,30 @@ Add `--baseline local-data/baseline.json` to compare scores. Use `--minimum` wit
 
 Without a minimum, passed is null. A successful execution alone makes no release recommendation.
 
+## Reuse a run configuration
+
+For repeated runs, save the following JSON as `local-data/run.json` alongside your case file and saved predictions. The filenames are examples. Supply your own data.
+
+```json
+{
+  "cases": "cases.json",
+  "predictions": "candidate.json",
+  "metric": "exact"
+}
+```
+
+```bash
+uv run --locked release-eval --config local-data/run.json
+uv run --locked release-eval --config local-data/run.json --minimum 0.8
+```
+
+The first command reports scores without a release decision. The second applies an illustrative minimum for that run only. Add `baseline` for a saved comparison file or `minimum` for a numeric threshold between 0 and 1 inclusive. Omit unused optional keys.
+
+- The CLI reads a file only when you pass `--config`. Existing flag-only commands still work.
+- A file may contain a subset of settings. Explicit flags override matching keys. The combined settings must specify cases, predictions and a registered metric.
+- Paths in the JSON file are relative to its own directory. Paths passed as flags are relative to the current working directory.
+- Duplicate keys, unknown keys and invalid effective settings cause exit 2 before scoring. Keep credentials out of the file.
+
 ## Scope and migration
 
 The previous domain-specific offline models, canary, chat commands, CSV format and reports have been retired in this branch. Existing saved runs need conversion to the new input contract. No model provider or domain has been selected. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and packaging.

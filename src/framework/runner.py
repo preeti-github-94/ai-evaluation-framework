@@ -1,9 +1,9 @@
 """Execute a predictor or score saved outputs, independent of task semantics."""
 
 from collections.abc import Callable, Mapping, Sequence
-from math import fsum, isfinite
+from math import fsum
 
-from .contracts import Case, Decision, Result, Scorer
+from .contracts import Case, Decision, Result, Scorer, unit_score
 
 
 def _ids(cases: Sequence[Case]) -> set[str]:
@@ -23,12 +23,6 @@ def predict(cases: Sequence[Case], predictor: Callable[[object], object]) -> dic
     return {case.id: predictor(case.input) for case in cases}
 
 
-def _unit(value: float, name: str) -> float:
-    if type(value) not in (int, float) or not 0 <= value <= 1 or not isfinite(value):
-        raise ValueError(f"{name} must be a finite number between 0 and 1")
-    return float(value)
-
-
 def evaluate(
     cases: Sequence[Case],
     outputs: Mapping[str, object],
@@ -43,13 +37,13 @@ def evaluate(
     if not metric.strip():
         raise ValueError("Provide a metric name")
     if minimum is not None:
-        minimum = _unit(minimum, "Minimum")
+        minimum = unit_score(minimum, "Minimum")
     for role, predictions in (("candidate", outputs), ("baseline", baseline)):
         if predictions is not None and set(predictions) != ids:
             raise ValueError(f"{role} IDs must exactly match the cases")
 
     def score(case: Case, predictions: Mapping[str, object]) -> float:
-        return _unit(scorer(case, predictions[case.id]), f"Score for {case.id}")
+        return unit_score(scorer(case, predictions[case.id]), f"Score for {case.id}")
 
     rows = tuple(
         Decision(c.id, score(c, outputs), score(c, baseline) if baseline is not None else None)
