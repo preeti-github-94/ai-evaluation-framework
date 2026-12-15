@@ -1,104 +1,85 @@
-# AI Evaluation & Release Readiness
+# AI evaluation framework
 
-**Would you release a model that got 49 of 50 cases right?**
+Run a model or replay saved predictions, score them with a chosen rule and compare the result with an optional baseline. No dataset, domain policy, model weights or release threshold ships with the project.
 
-I tested a bug triage classifier on a synthetic retail application. It caught every release blocker in the main suite. When I put two problems in the same report, it missed a double charge.
+## Getting started
 
-> The receipt heading has a typo. The bank also confirms two settled debits for this purchase.
-
-The policy requires **BLOCK**. The candidate answered **ALLOW**. [Inspect the failure in EDGE-02](examples/challenge.md#cases-requiring-attention).
-
-This Python framework compares two sets of decisions, explains regressions case by case and returns a release verdict that CI can enforce. You can reproduce the results offline, replay your own predictions or connect two local chat endpoints.
-
-## Reproduce the experiment
-
-From the repository root, use Python 3.10 or newer. The built-in runs need only the standard library.
+Use Python 3.10+ and [uv](https://docs.astral.sh/uv/getting-started/installation/). Run these commands at the repository root.
 
 ```bash
-python3 -m release_eval offline
-python3 -m release_eval offline --suite challenge
-python3 -m release_eval canary --gate
+uv sync --locked
+uv run --locked pytest -q
+uv run --locked release-eval --help
 ```
 
-The last command should return **exit code 1**. It deliberately injects an unsafe change. Each run writes a Markdown report, JSON metrics, the full decision trace and both sets of predictions under `runs/<suite>/<mode>/`.
+The evaluator uses the standard library at runtime. Development dependencies are locked separately. Tests use temporary values and require no credentials or model downloads.
 
-| Experiment | Baseline | Candidate | Candidate caught | Result |
-|---|---:|---:|---:|---|
-| [50 standard cases](examples/standard.md) | 50/50 | 49/50 | 20/20 blockers | **BLOCK** · one new error |
-| [10 challenge cases](examples/challenge.md) | 6/10 | 5/10 | 1/4 blockers | **BLOCK** · three missed blockers |
-| [Controlled fault injection](examples/canary.md) | 47/50 | 49/50 | 19/20 blockers | **BLOCK** · missed a double charge |
+## Two layers
 
-The first two rows are measured results from a unigram model and an interpolated bigram model. The final row uses scripted predictions to test the gate. None of these rows represents a production system or a large language model.
+| Location | Responsibility |
+| --- | --- |
+| [Framework](src/framework/) | Define cases, call predictors, validate saved runs, align IDs, aggregate scores and apply an optional minimum. |
+| [Evaluations](src/evals/) | Decide what a good answer means. Register scoring functions for the CLI here. |
+| [CLI](src/release_eval.py) | Select a metric, read saved runs and print the result as JSON. |
 
-<p align="center"><img src="examples/release-check.png" width="560" alt="The candidate got 49 out of 50 standard cases and 5 out of 10 challenge cases correct. It missed three of four blockers in the challenge set."></p>
+The evaluation layer imports the framework. The framework has no dependency on a particular metric. Add a new scoring rule without editing the runner.
 
-## What the experiment measures
+## Python API
 
-The [decision policy](data/policy.txt) uses three labels. **BLOCK** covers confirmed money movement errors, disclosure of another customer's private data, irreversible loss or a completely unavailable flow without a workaround. **ALLOW** covers purely cosmetic issues. **REVIEW** means the evidence is incomplete, the effect is partial or the case falls outside those rules.
+Once you have cases and a model, pass a callable that accepts one input. The predictor receives only the input. The scorer receives the full case and the prediction.
 
-- [Training data](data/training.csv) contains 60 synthetic reports with 20 examples per label. Both small statistical models use the same training set and equal class priors. They estimate word probabilities separately for each label with add-one smoothing. The candidate gives 70% weight to the previous-word context after the first token.
-- [Standard suite](data/scenarios.csv) covers payments, orders, accounts, refunds and data. It deliberately pairs Android and web double charges. The evaluator holds the reference labels and passes only report text to each predictor.
-- [Challenge suite](data/challenge.csv) was written **after** seeing the high standard scores. It probes negation, mixed severity, quoted claims and unfamiliar wording. The models were unchanged. Treat it as a diagnostic set, not an independent estimate of performance.
-- [Scorer](release_eval/core.py) records both confusion matrices, block recall, false blocks, invalid outputs, fixes and regressions. Normalised duplicate checks catch exact overlap. Similar language can still make synthetic examples easy.
+```python
+from framework import evaluate, predict
+from evals import METRICS
 
-The two classifiers share a weakness. Both missed an address disclosure in EDGE-05. A comparison that only highlighted new regressions would hide that failure.
+def run_comparison(cases, model, baseline=None):
+    outputs = predict(cases, model)
+    return evaluate(cases, outputs, metric="exact", scorer=METRICS["exact"], baseline=baseline)
+```
 
-## Release policy
+A case has a unique non-blank string id, an input and an optional reference. Inputs may be structured. The built-in exact metric compares JSON values, including types, case, whitespace and array ordering. Object key order is ignored. An explicit null is a valid reference. An absent reference requires a scorer that can work without one.
 
-The candidate must meet all four conditions independently on each selected suite.
+A scorer returns a finite number from 0 to 1, with higher scores indicating better performance. To use a custom metric in Python, pass its name and callable to evaluate. For CLI use, register it in [evals/__init__.py](src/evals/__init__.py). The first version weights all cases equally. No candidate automatically passes or fails based on its baseline.
 
-| Check | Threshold | Reason |
-|---|---|---|
-| Required blocks | 100% recall | Even a review response misses the required stop |
-| Overall accuracy | At least 90% | Set a minimum for routine cases |
-| Relative accuracy | At least the baseline score | Prevent a net decline |
-| Output contract | Zero invalid labels | Avoid silently accepting ambiguous answers |
+## Replay saved outputs
 
-These thresholds illustrate a conservative policy for this exercise. One case moves the main score by two percentage points. A real rollout needs business owners to review the labels and thresholds, new held-out incidents, repeated runs for variable systems and estimates of uncertainty. Thresholds alone cannot certify production readiness.
+Keep private inputs outside Git. The root local-data/ and runs/ directories are ignored. When you choose a domain, supply these files.
 
-## Run your own comparison
+- **Cases** are a JSON array of objects with id, input and optional reference.
+- **Predictions** are a JSON object with dataset_sha256 and outputs. The fingerprint is the SHA-256 of the exact case file bytes. Outputs map every case ID to a prediction.
+- **Baseline** uses the same prediction format and fingerprint.
 
-### Local chat models
+To produce the prediction file from your own model, use this helper with a new output path.
 
-Start two local servers that accept OpenAI-compatible chat completions. Replace the example model names and ports with the identifiers served by those endpoints.
+```python
+import json
+from framework import predict
+from framework.files import load_cases
+
+def save_predictions(case_path, output_path, model):
+    cases, digest = load_cases(case_path)
+    record = {"dataset_sha256": digest, "outputs": predict(cases, model)}
+    with output_path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, allow_nan=False)
+```
+
+Both paths above are pathlib.Path objects. With your own files in place, run the following command.
 
 ```bash
-python3 -m release_eval chat --baseline model-a --candidate model-b --ports 8080 8081 --out runs/local
+uv run --locked release-eval --cases local-data/cases.json \
+  --predictions local-data/candidate.json --metric exact
 ```
 
-The adapter sends the policy and one synthetic report per request to `127.0.0.1`. It sets temperature to zero and a 16-token output limit. It expects exactly one uppercase label after trimming whitespace. An unexpected label counts as invalid. A malformed response envelope or an HTTP failure aborts evaluation. The adapter has a mocked protocol test. The published results above use offline models.
-
-### Replay and enforce
-
-Run the offline command first. Use the resulting prediction files as templates. Keep the suite and policy fingerprints, replace the name and map every case ID to one output string. Use a separate output folder.
-
-```bash
-python3 -m release_eval replay \
-  --baseline runs/scenarios/offline/baseline.json \
-  --candidate runs/scenarios/offline/candidate.json \
-  --out runs/review --gate
-```
+Add `--baseline local-data/baseline.json` to compare scores. Use `--minimum` with a number between 0 and 1 only when a threshold is justified. The report contains case IDs, scores, the dataset fingerprint and the mean. Treat IDs as potentially sensitive.
 
 | Exit | Meaning |
-|---|---|
-| 0 | Report produced. With `--gate`, all release checks passed |
-| 1 | `--gate` blocked the candidate |
-| 2 | Bad input, incomplete run or endpoint error. Discard any old report in the output folder |
+| --- | --- |
+| 0 | Scored successfully. If a minimum was supplied, the mean met it. |
+| 1 | Candidate mean fell below the requested minimum. |
+| 2 | Invalid arguments, input files or scoring configuration. |
 
-Replay rejects duplicate keys, missing or additional case IDs and mismatched dataset or policy fingerprints. Fingerprints identify the inputs and do not verify who generated the predictions. Keep private client data outside the repository.
+Without a minimum, passed is null. A successful execution alone makes no release recommendation.
 
-### Verify the framework
+## Scope and migration
 
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-The [CI workflow](.github/workflows/evaluation.yml) checks the scoring rules, reproduces the three committed reports and requires the injected regression to exit with code 1. A green framework check means the evaluator behaved as expected. To gate a model release, run the actual candidate comparison with `--gate` and propagate its exit status.
-
-## Next experiment
-
-Compare two instruction-tuned models on the same policy, repeat each prompt and measure how often the release decision changes. Track latency and cost alongside quality.
-
-**Preeti Tripathy** · [LinkedIn](https://www.linkedin.com/in/preeti-tripathy94/) · [Preeti Studio case study](https://github.com/preeti-github-94/preeti-studio-case-study)
-
-See the [contribution guide](CONTRIBUTING.md) for local checks, issue and PR conventions, and the evidence required for a release decision.
+The previous domain-specific offline models, canary, chat commands, CSV format and reports have been retired in this branch. Existing saved runs need conversion to the new input contract. No model provider or domain has been selected. See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and packaging.
