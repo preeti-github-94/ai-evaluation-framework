@@ -1,0 +1,20 @@
+name: Compare two Qwen models
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/benchmark.yml'
+      - 'experiments/run-qwen.sh'
+      - 'experiments/evidence.py'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare two verified Q4_K_M models on synthetic inputs
+        run: bash experiments/run-qwen.sh
