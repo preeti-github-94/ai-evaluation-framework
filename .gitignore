@@ -5,3 +5,18 @@ __pycache__/
 .env*
 runs/
 *.gguf
+
+# Local tooling, build output and test artifacts
+.tools/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local evaluation inputs and predictions
+/local-data/
