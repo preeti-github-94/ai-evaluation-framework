@@ -100,3 +100,5 @@ The [CI workflow](.github/workflows/evaluation.yml) checks the scoring rules, re
 Compare two instruction-tuned models on the same policy, repeat each prompt and measure how often the release decision changes. Track latency and cost alongside quality.
 
 **Preeti Tripathy** · [LinkedIn](https://www.linkedin.com/in/preeti-tripathy94/) · [Preeti Studio case study](https://github.com/preeti-github-94/preeti-studio-case-study)
+
+See the [contribution guide](CONTRIBUTING.md) for local checks, issue and PR conventions, and the evidence required for a release decision.
