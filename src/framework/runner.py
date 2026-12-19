@@ -4,15 +4,16 @@ from collections.abc import Callable, Mapping, Sequence
 from math import fsum
 
 from .contracts import Case, Decision, Result, Scorer, unit_score
+from .errors import Problem, ValidationError
 
 
 def _ids(cases: Sequence[Case]) -> set[str]:
     if not cases:
-        raise ValueError("Provide at least one case")
+        raise ValidationError(Problem.EMPTY_SUITE)
     ids: set[str] = set()
     for case in cases:
         if not isinstance(case.id, str) or not case.id.strip() or case.id in ids:
-            raise ValueError("Case IDs must be unique non-empty strings")
+            raise ValidationError(Problem.CASE_IDS)
         ids.add(case.id)
     return ids
 
@@ -35,15 +36,18 @@ def evaluate(
     """Scores are equally weighted. A baseline is informational, never an implicit gate."""
     ids = _ids(cases)
     if not metric.strip():
-        raise ValueError("Provide a metric name")
+        raise ValidationError(Problem.METRIC)
     if minimum is not None:
-        minimum = unit_score(minimum, "Minimum")
-    for role, predictions in (("candidate", outputs), ("baseline", baseline)):
+        minimum = unit_score(minimum, Problem.MINIMUM)
+    for problem, predictions in (
+        (Problem.CANDIDATE_IDS, outputs),
+        (Problem.BASELINE_IDS, baseline),
+    ):
         if predictions is not None and set(predictions) != ids:
-            raise ValueError(f"{role} IDs must exactly match the cases")
+            raise ValidationError(problem)
 
     def score(case: Case, predictions: Mapping[str, object]) -> float:
-        return unit_score(scorer(case, predictions[case.id]), f"Score for {case.id}")
+        return unit_score(scorer(case, predictions[case.id]), Problem.SCORE)
 
     rows = tuple(
         Decision(c.id, score(c, outputs), score(c, baseline) if baseline is not None else None)
