@@ -5,6 +5,8 @@ from enum import Enum
 from math import isfinite
 from typing import Callable
 
+from .errors import Problem, ValidationError
+
 
 class Missing(Enum):
     REFERENCE = "missing"
@@ -41,12 +43,12 @@ class Result:
     passed: bool | None
 
 
-def unit_score(value: object, name: str) -> float:
+def unit_score(value: object, problem: Problem) -> float:
     if (
         not isinstance(value, (int, float))
         or isinstance(value, bool)
         or not 0 <= value <= 1
         or not isfinite(value)
     ):
-        raise ValueError(f"{name} must be a finite number between 0 and 1")
+        raise ValidationError(problem)
     return float(value)

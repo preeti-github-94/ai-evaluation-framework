@@ -6,29 +6,38 @@ from pathlib import Path
 from typing import NoReturn
 
 from .contracts import Case
+from .errors import Problem, ValidationError
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     obj = dict(pairs)
     if len(obj) != len(pairs):
-        raise ValueError("Duplicate JSON key")
+        raise ValidationError(Problem.DUPLICATE_KEY)
     return obj
 
 
 def _invalid(token: str) -> NoReturn:
-    raise ValueError(f"Invalid JSON constant: {token}")
+    raise ValidationError(Problem.INVALID_JSON)
 
 
 def parse_json(raw: bytes) -> object:
-    return json.loads(
-        raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid, parse_float=_finite
-    )
+    try:
+        return json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_constant=_invalid,
+            parse_float=_finite,
+        )
+    except ValidationError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise ValidationError(Problem.INVALID_JSON) from exc
 
 
 def _finite(token: str) -> float:
     value = float(token)
     if abs(value) == float("inf"):
-        raise ValueError("Number out of range")
+        raise ValidationError(Problem.INVALID_JSON)
     return value
 
 
@@ -36,15 +45,15 @@ def load_cases(path: Path) -> tuple[list[Case], str]:
     raw = path.read_bytes()
     rows = parse_json(raw)
     if not isinstance(rows, list):
-        raise ValueError("Expected a JSON array of cases")
+        raise ValidationError(Problem.CASES_FORMAT)
     cases = []
-    for i, row in enumerate(rows, 1):
+    for row in rows:
         if not isinstance(row, dict) or not {"id", "input"} <= row.keys() <= {
             "id",
             "input",
             "reference",
         }:
-            raise ValueError(f"Case {i} needs id, input and optional reference")
+            raise ValidationError(Problem.CASES_FORMAT)
         cases.append(Case(**row))
     return cases, hashlib.sha256(raw).hexdigest()
 
@@ -52,8 +61,8 @@ def load_cases(path: Path) -> tuple[list[Case], str]:
 def load_outputs(path: Path, fingerprint: str) -> dict[str, object]:
     run = parse_json(path.read_bytes())
     if not isinstance(run, dict) or run.get("dataset_sha256") != fingerprint:
-        raise ValueError("Predictions must match the dataset SHA-256")
+        raise ValidationError(Problem.FINGERPRINT)
     outputs = run.get("outputs")
     if not isinstance(outputs, dict):
-        raise ValueError("Expected outputs keyed by case ID")
+        raise ValidationError(Problem.OUTPUTS)
     return outputs

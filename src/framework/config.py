@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .contracts import unit_score
+from .errors import Problem, ValidationError
 from .files import parse_json
 
 
@@ -25,17 +26,17 @@ def resolve_config(
     if path is not None:
         data = parse_json(path.read_bytes())
         if not isinstance(data, dict):
-            raise ValueError("Configuration must be a JSON object")
+            raise ValidationError(Problem.CONFIG_OBJECT)
         settings.update(data)
     settings.update(overrides)
     unknown = settings.keys() - {"cases", "predictions", "baseline", "metric", "minimum"}
     if unknown:
-        raise ValueError(f"Unknown configuration keys: {', '.join(sorted(unknown))}")
+        raise ValidationError(Problem.UNKNOWN_SETTING)
 
     def input_path(key: str) -> Path:
         value = settings.get(key)
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{key} must be a non-empty path")
+        if not isinstance(value, str) or not value.strip() or "\x00" in value:
+            raise ValidationError(Problem[key.upper() + "_PATH"])
         if path is not None and key not in overrides:
             return path.parent / value
         return Path(value)
@@ -44,7 +45,7 @@ def resolve_config(
     predictions = input_path("predictions")
     metric = settings.get("metric")
     if not isinstance(metric, str) or metric not in metrics:
-        raise ValueError(f"Choose a metric from: {', '.join(sorted(metrics))}")
+        raise ValidationError(Problem.METRIC)
     baseline = input_path("baseline") if "baseline" in settings else None
-    minimum = unit_score(settings["minimum"], "Minimum") if "minimum" in settings else None
+    minimum = unit_score(settings["minimum"], Problem.MINIMUM) if "minimum" in settings else None
     return RunConfig(cases, predictions, metric, baseline, minimum)

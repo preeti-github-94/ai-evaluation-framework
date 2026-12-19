@@ -9,6 +9,7 @@ from framework.config import resolve_config
     "key,value",
     [
         ("cases", []),
+        ("cases", "bad\x00path"),
         ("predictions", " "),
         ("baseline", None),
         ("metric", {}),
